@@ -83,7 +83,24 @@ class MediaHandler(tornado.web.RequestHandler):
             self.write({"tot": len(match), "doc": match})
 
     async def post(self):
-        pass
+        dati = json.loads(self.request.body.decode("utf-8"))
+
+        if "title" not in dati or "category" not in dati or "genre" not in dati or "rating" not in dati:
+            self.set_status(400)
+            self.write({"errore": "Body formattato in modo errato"})
+            return
+        if not validate_category(dati["category"]):
+            self.set_status(400)
+            self.write({"errore": "Categoria errata"})
+            return
+        if not validate_min_rating(dati["rating"]):
+            self.set_status(400)
+            self.write({"errore": "Categoria errata"})
+            return
+
+        risultato = await media_collection.insert_one(dati)
+        if risultato.acknowledged:
+            self.set_status(201)
 
     async def put(self):
         pass
