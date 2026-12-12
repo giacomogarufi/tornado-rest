@@ -10,12 +10,16 @@ db = client["media_db"]
 media_collection = db["media"]
 
 def validate_category(cat):
-    if cat != "film" or cat != "serie":
+    if cat != "film" and cat != "serie":
         return False
     return True
 
 def validate_min_rating(min_rating):
-    if 1 <= int(min_rating) <= 10:
+    try:
+        min_rating = int(min_rating)
+    except ValueError:
+        return False
+    if 1 <= min_rating <= 10:
         return True
     return False
 
@@ -45,7 +49,7 @@ class MediaHandler(tornado.web.RequestHandler):
                     self.set_status(400)
                     self.write({"error": "Valore minimo di rating non valido"})
                     return
-                filtri["min_rating"] = min_rating
+                filtri["rating"] = {"$gte": int(min_rating)}
 
             cursor = media_collection.find(filtri, {"_id": 0})
             match = []
