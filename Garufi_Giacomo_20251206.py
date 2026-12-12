@@ -23,11 +23,32 @@ def validate_min_rating(min_rating):
         return True
     return False
 
+def validate_id(id):
+    try:
+        id = ObjectId(id)
+    except ValueError:
+        return False
+    return id
+
 class MediaHandler(tornado.web.RequestHandler):
 
     async def get(self, media_id=None):
         if media_id:
-            pass
+            media_id = validate_id(media_id)
+            if not media_id:
+                self.set_status(400)
+                self.write({"error": "ID non valido"})
+                return
+
+            match = await media_collection.find_one({"_id": media_id})
+            if not match:
+                self.set_status(404)
+                self.write({"error": "Media non trovato"})
+                return
+            match["_id"] = str(match["_id"])
+            self.write({"media": match})
+            return
+
         else:
             filtri = {}
             title = self.get_query_argument("title", None)
@@ -55,6 +76,10 @@ class MediaHandler(tornado.web.RequestHandler):
             match = []
             async for document in cursor:
                 match.append(document)
+            if not match:
+                self.set_status(404)
+                self.write({"error": "Media non trovato"})
+                return
             self.write({"tot": len(match), "doc": match})
 
     async def post(self):
