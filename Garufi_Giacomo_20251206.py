@@ -147,8 +147,21 @@ class MediaHandler(tornado.web.RequestHandler):
             self.write({"error": "Media non trovato"})
             return
 
-    async def delete(self):
-        pass
+    async def delete(self, media_id):
+        media_id = validate_id(media_id)
+        if not media_id:
+            self.set_status(400)
+            self.write({"errore": "ID non valido"})
+            return
+
+        r = await media_collection.delete_one({"_id": media_id})
+        if r.deleted_count != 0:
+            self.set_status(204)
+            return
+        else:
+            self.set_status(404)
+            self.write({"error": "Media non trovato"})
+            return
 
 def make_app():
     return tornado.web.Application([
