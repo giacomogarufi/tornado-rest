@@ -26,7 +26,7 @@ def validate_min_rating(min_rating):
 def validate_id(id):
     try:
         id = ObjectId(id)
-    except ValueError:
+    except:
         return False
     return id
 
@@ -83,7 +83,12 @@ class MediaHandler(tornado.web.RequestHandler):
             self.write({"tot": len(match), "doc": match})
 
     async def post(self):
-        dati = json.loads(self.request.body.decode("utf-8"))
+        try:
+            dati = json.loads(self.request.body.decode("utf-8"))
+        except json.decoder.JSONDecodeError:
+            self.set_status(400)
+            self.write({"errore": "Body formattato in modo errato"})
+            return
 
         if "title" not in dati or "category" not in dati or "genre" not in dati or "rating" not in dati:
             self.set_status(400)
@@ -95,15 +100,52 @@ class MediaHandler(tornado.web.RequestHandler):
             return
         if not validate_min_rating(dati["rating"]):
             self.set_status(400)
-            self.write({"errore": "Categoria errata"})
+            self.write({"errore": "Rating non valido"})
             return
 
         risultato = await media_collection.insert_one(dati)
         if risultato.acknowledged:
             self.set_status(201)
+            self.write({"success": risultato.acknowledged})
+            return
+        self.set_status(500)
+        self.write({"errore": "errore interno del database"})
 
-    async def put(self):
-        pass
+    async def put(self, media_id):
+        try:
+            dati = json.loads(self.request.body.decode("utf-8"))
+        except json.decoder.JSONDecodeError:
+            self.set_status(400)
+            self.write({"errore": "Body formattato in modo errato"})
+            return
+
+        if "title" not in dati or "category" not in dati or "genre" not in dati or "rating" not in dati:
+            self.set_status(400)
+            self.write({"errore": "Body formattato in modo errato"})
+            return
+        if not validate_category(dati["category"]):
+            self.set_status(400)
+            self.write({"errore": "Categoria errata"})
+            return
+        if not validate_min_rating(dati["rating"]):
+            self.set_status(400)
+            self.write({"errore": "Rating non valido"})
+            return
+        media_id = validate_id(media_id)
+        if not media_id:
+            self.set_status(400)
+            self.write({"errore": "ID non valido"})
+            return
+
+        r = await media_collection.update_one({"_id": media_id}, {"$set": dati})
+        if r.matched_count != 0:
+            self.set_status(201)
+            self.write({"risultato": r.acknowledged})
+            return
+        else:
+            self.set_status(404)
+            self.write({"error": "Media non trovato"})
+            return
 
     async def delete(self):
         pass
